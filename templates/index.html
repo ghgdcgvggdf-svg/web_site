@@ -1,0 +1,60 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero">
+  <div>
+    <span class="eyebrow">СОВРЕМЕННАЯ КЛИНИКА</span>
+    <h1>Забота о вашем здоровье начинается здесь</h1>
+    <p>Выберите специалиста и удобное время приёма онлайн.</p>
+    <a class="btn" href="#booking">Записаться на приём →</a>
+  </div>
+  <div class="art">✚</div>
+</section>
+{% if request.query_params.get('success') %}
+<p class="notice">Заявка на приём сохранена. Ожидайте подтверждения клиники.</p>
+{% endif %}
+<section id="doctors">
+  <h2>Наши специалисты</h2>
+  <div class="cards">
+    {% for d in doctors %}
+    <article>
+      <div class="avatar">✚</div>
+      <h3>{{ d.name }}</h3>
+      <p>{{ d.specialty }}</p>
+      <b>от {{ d.price }} ₽</b>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<section id="booking">
+  <h2>Запись на приём</h2>
+  <form action="/book" method="post" class="panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>Специалист
+      <select name="doctor" id="doctor">
+        {% for d in doctors %}
+        <option value="{{d.id}}">{{d.name}} — {{d.specialty}}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="calendar-head">
+      <button type="button" id="prev">‹</button>
+      <b id="month"></b>
+      <button type="button" id="next">›</button>
+    </div>
+    <div class="legend">🟢 Свободно · 🔴 Нет мест · Серый — недоступно</div>
+    <div id="calendar" class="calendar"></div>
+    <input type="hidden" name="day" id="day" required>
+    <p id="selected">Выберите дату</p>
+    <label>Время
+      <select name="time" id="time" required><option value="">Выберите время</option></select>
+    </label>
+    <label>Имя
+      <input name="name" required minlength="2" maxlength="100" placeholder="Ваше имя">
+    </label>
+    <label>Телефон
+      <input name="phone" type="tel" required minlength="5" maxlength="30" placeholder="+7">
+    </label>
+    <button class="btn" type="submit">Записаться</button>
+  </form>
+</section>
+<script src="/static/app.js" data-today="{{today}}"></script>
+{% endblock %}
