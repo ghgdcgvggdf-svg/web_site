@@ -150,8 +150,9 @@ def home(request: Request):
     with connect() as connection:
         doctors = connection.execute("SELECT * FROM doctors ORDER BY id").fetchall()
     return templates.TemplateResponse(
-        "index.html",
-        {
+        request=request,
+        name="index.html",
+        context={
             "request": request,
             "doctors": doctors,
             "today": today_local().isoformat(),
@@ -230,7 +231,9 @@ def book(
 def dashboard(request: Request):
     if not request.session.get("admin"):
         return templates.TemplateResponse(
-            "login.html", {"request": request, "csrf": csrf_token(request)}
+            request=request,
+            name="login.html",
+            context={"request": request, "csrf": csrf_token(request)},
         )
     with connect() as connection:
         rows = connection.execute(
@@ -239,8 +242,9 @@ def dashboard(request: Request):
         ).fetchall()
         doctors = connection.execute("SELECT * FROM doctors ORDER BY id").fetchall()
     return templates.TemplateResponse(
-        "admin.html",
-        {
+        request=request,
+        name="admin.html",
+        context={
             "request": request,
             "rows": rows,
             "doctors": doctors,
