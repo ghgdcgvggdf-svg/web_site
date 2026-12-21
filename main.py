@@ -111,8 +111,10 @@ with connect() as connection:
         row["name"] for row in connection.execute("PRAGMA table_info(appointments)")
     }
     if "created_at" not in appointment_columns:
+        # SQLite не разрешает CURRENT_TIMESTAMP как динамический DEFAULT в ALTER TABLE.
+        connection.execute("ALTER TABLE appointments ADD COLUMN created_at TEXT")
         connection.execute(
-            "ALTER TABLE appointments ADD COLUMN created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
+            "UPDATE appointments SET created_at=CURRENT_TIMESTAMP WHERE created_at IS NULL"
         )
     if not connection.execute("SELECT 1 FROM doctors LIMIT 1").fetchone():
         connection.executemany(
