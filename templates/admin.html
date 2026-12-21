@@ -1,58 +1,150 @@
 {% extends "base.html" %}{% block content %}
-<h1>Панель администратора</h1>
-<form action="/admin/logout" method="post">
-  <input type="hidden" name="csrf_token" value="{{csrf}}">
-  <button>Выйти</button>
-</form>
+<div class="admin-heading">
+  <div>
+    <span class="eyebrow">УПРАВЛЕНИЕ КЛИНИКОЙ</span>
+    <h1>Панель администратора</h1>
+    <p>Здесь собраны все заявки пациентов и настройки расписания.</p>
+  </div>
+  <form action="/admin/logout" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf}}">
+    <button type="submit">Выйти</button>
+  </form>
+</div>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Новые заявки</span><strong>{{ counts.get('pending', 0) }}</strong><small>Ожидают подтверждения</small></article>
+  <article class="stat-card"><span>Подтверждено</span><strong>{{ counts.get('confirmed', 0) }}</strong><small>Приём согласован</small></article>
+  <article class="stat-card"><span>Отменено</span><strong>{{ counts.get('cancelled', 0) }}</strong><small>Время освобождено</small></article>
+</section>
+
+<section class="panel integration-panel">
+  <div class="section-title-row">
+    <div>
+      <h2>Уведомления в Telegram</h2>
+      <p>Новые заявки будут приходить сообщением с кнопками подтверждения и отмены.</p>
+    </div>
+    {% if telegram_enabled and telegram_connected %}
+      <span class="status-pill status-good">Бот подключён</span>
+    {% elif telegram_enabled %}
+      <span class="status-pill status-wait">Остался запуск</span>
+    {% else %}
+      <span class="status-pill status-off">Не настроен</span>
+    {% endif %}
+  </div>
+  {% if telegram_enabled and telegram_connected %}
+    <p class="success-text">Готово: новые заявки будут приходить в подключённый Telegram-чат.</p>
+  {% elif telegram_enabled %}
+    <p>Переменные бота заданы. Открой личный чат со своим ботом, отправь <code>/start</code>, затем команду подключения, которую ты подготовил в настройках Railway.</p>
+  {% else %}
+    <p>Чтобы включить уведомления, создай бота через <a href="https://t.me/BotFather" target="_blank" rel="noopener">официального BotFather</a> и добавь переменные в Railway. Инструкция есть ниже.</p>
+  {% endif %}
+</section>
+
 <section>
-  <h2>Записи пациентов</h2>
+  <div class="section-title-row">
+    <h2>Записи пациентов</h2>
+    <span class="muted">{{ rows|length }} всего</span>
+  </div>
   <div class="table">
     <table>
-      <tr><th>Дата и время</th><th>Врач</th><th>Пациент</th><th>Телефон</th><th>Статус</th></tr>
+      <thead>
+        <tr><th>Дата и время</th><th>Врач</th><th>Пациент</th><th>Телефон</th><th>Статус и действие</th></tr>
+      </thead>
+      <tbody>
       {% for r in rows %}
-      <tr>
-        <td>{{r.day[8:10]}}.{{r.day[5:7]}}.{{r.day[:4]}} {{r.time}}</td>
-        <td>{{r.doctor}}</td><td>{{r.name}}</td><td>{{r.phone}}</td>
-        <td>
-          <form action="/admin/status" method="post">
-            <input type="hidden" name="csrf_token" value="{{csrf}}">
-            <input type="hidden" name="id" value="{{r.id}}">
-            <select name="status">
-              {% for s,l in [('pending','Ожидает'),('confirmed','Подтверждена'),('cancelled','Отменена')] %}
-              <option value="{{s}}" {% if r.status==s %}selected{% endif %}>{{l}}</option>
-              {% endfor %}
-            </select>
-            <button>Сохранить</button>
-          </form>
-        </td>
-      </tr>
+        {% set phone_clean = r.phone|replace('+','')|replace(' ','')|replace('-','')|replace('(','')|replace(')','') %}
+        <tr>
+          <td><strong>{{r.day[8:10]}}.{{r.day[5:7]}}.{{r.day[:4]}}</strong><br><span class="muted">{{r.time}}</span></td>
+          <td>{{r.doctor}}</td>
+          <td>{{r.name}}</td>
+          <td><a href="https://wa.me/{{phone_clean}}" target="_blank" rel="noopener" class="phone-link">{{r.phone}}<small>Открыть WhatsApp ↗</small></a></td>
+          <td>
+            <form action="/admin/status" method="post" class="status-form">
+              <input type="hidden" name="csrf_token" value="{{csrf}}">
+              <input type="hidden" name="id" value="{{r.id}}">
+              <select name="status" aria-label="Статус записи">
+                {% for s,l in [('pending','Ожидает'),('confirmed','Подтверждена'),('cancelled','Отменена')] %}
+                <option value="{{s}}" {% if r.status==s %}selected{% endif %}>{{l}}</option>
+                {% endfor %}
+              </select>
+              <button type="submit">Сохранить</button>
+            </form>
+          </td>
+        </tr>
       {% else %}
-      <tr><td colspan="5">Пока нет записей пациентов.</td></tr>
+        <tr><td colspan="5" class="empty-row">Пока нет записей. Новые заявки появятся здесь автоматически.</td></tr>
       {% endfor %}
+      </tbody>
     </table>
   </div>
 </section>
-<section class="panel">
-  <h2>Добавить врача</h2>
-  <form action="/admin/doctor" method="post">
-    <input type="hidden" name="csrf_token" value="{{csrf}}">
-    <label>ФИО<input name="name" required></label>
-    <label>Специализация<input name="specialty" required></label>
-    <label>Цена, ₽<input name="price" type="number" min="0" required></label>
-    <button class="btn">Добавить</button>
-  </form>
+
+<div class="admin-tools">
+  <section class="panel">
+    <h2>Добавить врача</h2>
+    <p>После добавления врач появится на главной странице и в форме записи.</p>
+    <form action="/admin/doctor" method="post">
+      <input type="hidden" name="csrf_token" value="{{csrf}}">
+      <label>ФИО<input name="name" required placeholder="Например, Елена Иванова"></label>
+      <label>Специализация<input name="specialty" required placeholder="Например, дерматолог"></label>
+      <label>Цена приёма, ₽<input name="price" type="number" min="0" required placeholder="2500"></label>
+      <button class="btn" type="submit">Добавить врача</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Закрыть день для записи</h2>
+    <p>Выбери врача и дату. Пациенты не смогут записаться к этому врачу в выбранный день.</p>
+    <form action="/admin/block" method="post">
+      <input type="hidden" name="csrf_token" value="{{csrf}}">
+      <label>Врач
+        <select name="doctor">
+          {% for d in doctors %}<option value="{{d.id}}">{{d.name}}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Дата<input type="date" name="day" required min="{{today}}"></label>
+      <button class="btn" type="submit">Закрыть день</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel backend-guide">
+  <h2>Как устроена запись и база данных</h2>
+  <p>Не нужно вручную считать свободные часы — сайт проверяет их по базе данных.</p>
+  <div class="guide-steps">
+    <div><b>1. Пациент выбирает дату</b><span>Календарь запрашивает у сервера свободные интервалы для выбранного врача. Зелёный — есть места, красный — все интервалы заняты, серый — выходной или закрытая дата.</span></div>
+    <div><b>2. Пациент отправляет форму</b><span>Сервер ещё раз проверяет свободное время и сохраняет имя, телефон, врача, дату и время в таблицу «Записи».</span></div>
+    <div><b>3. Ты принимаешь решение</b><span>Новая запись получает статус «Ожидает». Подтверди её в админке или нажми кнопку в Telegram, когда бот будет подключён.</span></div>
+    <div><b>4. Статус обновляет календарь</b><span>Подтверждённая запись продолжает занимать время. Отменённая освобождает интервал, и он снова станет доступен пациентам.</span></div>
+  </div>
+  <div class="schedule-note">
+    <b>Текущее расписание:</b> понедельник–пятница, 09:00–18:00, интервалы по 30 минут. Суббота и воскресенье закрыты.
+  </div>
+  <h3>Основные таблицы базы</h3>
+  <div class="table">
+    <table class="db-table">
+      <tr><th>Таблица</th><th>Что хранит</th></tr>
+      <tr><td><code>doctors</code></td><td>Врачи, специализация и цена приёма.</td></tr>
+      <tr><td><code>appointments</code></td><td>Заявки пациентов, дата, время и статус.</td></tr>
+      <tr><td><code>blocked</code></td><td>Дни, закрытые для конкретного врача.</td></tr>
+      <tr><td><code>settings</code></td><td>Служебные настройки, включая подключённый Telegram-чат.</td></tr>
+    </table>
+  </div>
 </section>
+
 <section class="panel">
-  <h2>Закрыть день для записи</h2>
-  <form action="/admin/block" method="post">
-    <input type="hidden" name="csrf_token" value="{{csrf}}">
-    <label>Врач
-      <select name="doctor">
-        {% for d in doctors %}<option value="{{d.id}}">{{d.name}}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Дата<input type="date" name="day" required min="{{today}}"></label>
-    <button class="btn">Закрыть день</button>
-  </form>
+  <h2>Подключение Telegram</h2>
+  <ol class="instructions">
+    <li>Открой <a href="https://t.me/BotFather" target="_blank" rel="noopener">BotFather</a> в Telegram, отправь <code>/newbot</code> и создай бота.</li>
+    <li>Скопируй токен бота. Не публикуй его и никому не отправляй в чат.</li>
+    <li>В Railway → сервис <code>medika-web</code> → Variables добавь:
+      <ul>
+        <li><code>TELEGRAM_BOT_TOKEN</code> — токен от BotFather.</li>
+        <li><code>TELEGRAM_WEBHOOK_SECRET</code> — случайная секретная строка.</li>
+        <li><code>TELEGRAM_SETUP_CODE</code> — код для однократной привязки твоего Telegram.</li>
+      </ul>
+    </li>
+    <li>После перезапуска приложения открой своего бота, отправь <code>/start</code>, затем <code>/claim ТВОЙ_КОД</code>.</li>
+    <li>Вернись в эту панель: статус изменится на «Бот подключён». Для проверки создай тестовую заявку.</li>
+  </ol>
 </section>
 {% endblock %}
