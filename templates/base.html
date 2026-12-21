@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Медика — клиника</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">✚ Медика</a>
+    <nav>
+      <a href="/">Главная</a>
+      <a href="/#doctors">Врачи</a>
+      <a href="/#booking">Запись</a>
+      <a href="/admin">Администратор</a>
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>Медика · Онлайн-запись на приём</footer>
+</body>
+</html>
