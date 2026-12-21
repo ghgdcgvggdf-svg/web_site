@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}
+<section class="panel">
+  <h1>Вход администратора</h1>
+  <form action="/admin/login" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf}}">
+    <label>Пароль<input type="password" name="password" required></label>
+    <button class="btn">Войти</button>
+  </form>
+</section>
+{% endblock %}
