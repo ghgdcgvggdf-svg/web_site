@@ -1,0 +1,58 @@
+{% extends "base.html" %}{% block content %}
+<h1>Панель администратора</h1>
+<form action="/admin/logout" method="post">
+  <input type="hidden" name="csrf_token" value="{{csrf}}">
+  <button>Выйти</button>
+</form>
+<section>
+  <h2>Записи пациентов</h2>
+  <div class="table">
+    <table>
+      <tr><th>Дата и время</th><th>Врач</th><th>Пациент</th><th>Телефон</th><th>Статус</th></tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{r.day[8:10]}}.{{r.day[5:7]}}.{{r.day[:4]}} {{r.time}}</td>
+        <td>{{r.doctor}}</td><td>{{r.name}}</td><td>{{r.phone}}</td>
+        <td>
+          <form action="/admin/status" method="post">
+            <input type="hidden" name="csrf_token" value="{{csrf}}">
+            <input type="hidden" name="id" value="{{r.id}}">
+            <select name="status">
+              {% for s,l in [('pending','Ожидает'),('confirmed','Подтверждена'),('cancelled','Отменена')] %}
+              <option value="{{s}}" {% if r.status==s %}selected{% endif %}>{{l}}</option>
+              {% endfor %}
+            </select>
+            <button>Сохранить</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Пока нет записей пациентов.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+<section class="panel">
+  <h2>Добавить врача</h2>
+  <form action="/admin/doctor" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf}}">
+    <label>ФИО<input name="name" required></label>
+    <label>Специализация<input name="specialty" required></label>
+    <label>Цена, ₽<input name="price" type="number" min="0" required></label>
+    <button class="btn">Добавить</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>Закрыть день для записи</h2>
+  <form action="/admin/block" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf}}">
+    <label>Врач
+      <select name="doctor">
+        {% for d in doctors %}<option value="{{d.id}}">{{d.name}}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Дата<input type="date" name="day" required min="{{today}}"></label>
+    <button class="btn">Закрыть день</button>
+  </form>
+</section>
+{% endblock %}
