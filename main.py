@@ -1,5 +1,6 @@
 import hmac
 import json
+from contextlib import contextmanager
 import logging
 import os
 import secrets
@@ -49,12 +50,21 @@ def today_local() -> date:
     return now_local().date()
 
 
-def connect() -> sqlite3.Connection:
+@contextmanager
+def connect():
     connection = sqlite3.connect(DB, timeout=15)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys=ON")
     connection.execute("PRAGMA journal_mode=WAL")
-    return connection
+    try:
+        yield connection
+    except BaseException:
+        connection.rollback()
+        raise
+    else:
+        connection.commit()
+    finally:
+        connection.close()
 
 
 def get_setting(key: str) -> str | None:
